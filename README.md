@@ -54,23 +54,25 @@ pip install -r requirements.txt
 ```
 Python 3.10+ recommended.
 
-Usage
+# Usage
 
+```
 1) Analyze raw input (string)
 python deser_analyzer.py --input "some-data" --out report.json
 
-3) Analyze Base64 input
+2) Analyze Base64 input
 python deser_analyzer.py --input "<BASE64_STRING>" --base64 --out report.json
 
 3) Use custom signatures (rules)
 python deser_analyzer.py --input "<BASE64_STRING>" --base64 --signatures rules/signatures.yml
 
+```
 Output (Report Format)
 The tool generates a JSON file containing:
-Detected format
-Risk rating
-Findings (title, severity, evidence, recommendation)
-Notes template for reporting
+- Detected format
+- Risk rating
+- Findings (title, severity, evidence, recommendation)
+- Notes template for reporting
 
 
 
