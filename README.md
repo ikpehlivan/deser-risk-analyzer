@@ -102,11 +102,13 @@ Example (shortened):
 ```
 Rules (signatures.yml
 You can extend detection by adding new indicators:
+```
 indicators:
 - title: "Potential gadget-chain related marker"
-needle: "TemplatesImpl"
-severity: "high"
-recommendation: "Review type restrictions and eliminate unsafe deserialization."
+- needle: "TemplatesImpl"
+- severity: "high"
+- recommendation: "Review type restrictions and eliminate unsafe deserialization."
+```
 needle is a plain string that will be searched in the decoded input bytes.
 
 This is heuristic and should be validated in context.
