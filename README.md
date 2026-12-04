@@ -1,120 +1,75 @@
 <p align="center">
-<img src="assets/logo.png" width="220" alt="Deserialization Risk Analyzer Logo">
+  <img src="assets/logo.png" width="220" alt="Deserialization Risk Analyzer">
 </p>
 
-# Deserialization Risk Analyzer (Java/.NET)
-A lightweight CLI tool that performs **safe, non-exploitative** analysis of inputs to identify potential **unsafe deserialization** patterns (Java native serialization/.NET BinaryFormatter-like data) and produces structured security reports.
+<h1 align="center">Deserialization Risk Analyzer</h1>
 
-> This project is intentionally **defensive**: it does **not** generate exploit payloads.
+<p align="center">
+Deserialization bugs live in two places: the bytes on the wire, and the line of
+code that trusts them. This looks at both.
+</p>
 
----
-# Why This Project?
-
-Unsafe deserialization is a recurring enterprise security issue that can lead to:
-- Remote Code Execution (RCE)
-- Authentication bypass
-- Privilege escalation (context-dependent)
-
-This tool helps security engineers and pentesters quickly:
-- Detect suspicious serialization formats
-- Flag high-risk indicators
-- Produce consistent remediation notes
+<p align="center">
+<img alt="python" src="https://img.shields.io/badge/python-3.8%2B-blue">
+<img alt="deps" src="https://img.shields.io/badge/dependencies-none-success">
+<img alt="tests" src="https://img.shields.io/badge/tests-13%20passing-success">
+<img alt="license" src="https://img.shields.io/badge/license-MIT-lightgrey">
+</p>
 
 ---
-# Features
-- **Format detection (heuristic)**
-- Java native serialization stream header detection (`AC ED 00 05`)
-- .NET BinaryFormatter-like indicator detection (heuristic markers)
-- **Rule-based indicator matching (YAML)**
-- Add new indicators without changing code
-- **Risk rating**
-- `low/medium/high` (based on findings)
-- **Reports**
-- JSON output for automation/evidence
-- Clean terminal summary
-
----
-# Project Structure
-```
-deser-risk-analyzer/
-  deser_analyzer.py
-  requirements.txt
-rules/
-  signatures.yml
-samples/
-
-README.md
-```
----
-# Installation
-```
-git clone https://github.com/ikpehlivan/deser-risk-analyzer.git
-cd deser-risk-analyzer
-pip install -r requirements.txt
-```
-Python 3.10+ recommended.
-
-# Usage
 
 ```
-1) Analyze raw input (string)
-python deser_analyzer.py --input "some-data" --out report.json
+# what is this blob, and is it dangerous?
+python3 deser_analyzer.py blob -i "<base64 or raw payload>"
+python3 deser_analyzer.py blob -f captured.bin
+cat cookie.txt | python3 deser_analyzer.py blob
 
-2) Analyze Base64 input
-python deser_analyzer.py --input "<BASE64_STRING>" --base64 --out report.json
-
-3) Use custom signatures (rules)
-python deser_analyzer.py --input "<BASE64_STRING>" --base64 --signatures rules/signatures.yml
-
+# where in the code does untrusted data get deserialized?
+python3 deser_analyzer.py scan ./src
 ```
-Output (Report Format)
-The tool generates a JSON file containing:
-- Detected format
-- Risk rating
-- Findings (title, severity, evidence, recommendation)
-- Notes template for reporting
 
+Standard library only - nothing to install.
 
+## blob
 
-Example (shortened):
-```
-{
+Give it a captured value - a cookie, a hidden field, a message body. It works
+out the format, and when it recognises one it goes further:
 
- "format": "java_serialization",
+- **Java** (`AC ED 00 05`) - pulls the class names straight out of the stream
+  and matches them against the ones that show up in public gadget chains
+  (Commons-Collections, TemplatesImpl, JdbcRowSetImpl and friends). If those are
+  present you're not looking at a theoretical bug, you're looking at someone
+  else's payload format. References to `ldap://` / `rmi://` / jndi get flagged too.
+- **Python pickle** - disassembles the opcodes with `pickletools`, lists the
+  globals it imports, and calls out `REDUCE` plus any `os` / `subprocess` /
+  `builtins` import - the code-execution path.
+- **PHP** (`O:..:"Class"`), **Ruby Marshal** (`04 08`), **.NET** BinaryFormatter
+  / ViewState, **node-serialize** function payloads, and unsafe **YAML** tags
+  (`!!python/object`, `!ruby/object`).
 
- "risk": "high",
+It base64- and gzip-decodes the input first, so you can paste a cookie without
+unwrapping it by hand.
 
- "findings": [
+The Java class extraction is a heuristic - it scans for class descriptors rather
+than fully parsing the stream - so take the class list as a strong lead, not
+gospel. Proto-0 ASCII pickles may not trip it; most real pickles are protocol 2+.
 
-   {
+## scan
 
-     "severity": "high",
+Walks a tree and flags the sinks that turn serialized input into objects with no
+type allowlist:
 
-     "title": "Java native deserialization data detected",
+| Language | what it looks for |
+|---|---|
+| Java | `ObjectInputStream.readObject`, `XMLDecoder`, `XStream`, `new Yaml().load` |
+| Python | `pickle.loads`, `marshal`, `yaml.load` (but not `safe_load`), `jsonpickle` |
+| PHP | `unserialize(` |
+| .NET | `BinaryFormatter`, `LosFormatter`, Json.NET `TypeNameHandling` |
+| Ruby | `Marshal.load`, `YAML.load`, `Oj.load` |
+| Node | `node-serialize`, `serialize-javascript`, `funcster` |
 
-     "evidence": "Stream starts with AC ED 00 05",
+Vendored directories (`node_modules`, `vendor`, `venv`, ...) are skipped. Output
+is `file:line` with the matching line, worst first; exit code is 2 when anything
+high-severity turns up.
 
-     "recommendation": "Avoid native deserialization of untrusted data..."
-
-   }
-
- ]
-
-}
-```
-Rules (signatures.yml
-You can extend detection by adding new indicators:
-```
-indicators:
-- title: "Potential gadget-chain related marker"
-- needle: "TemplatesImpl"
-- severity: "high"
-- recommendation: "Review type restrictions and eliminate unsafe deserialization."
-```
-needle is a plain string that will be searched in the decoded input bytes.
-
-This is heuristic and should be validated in context.
-Ethical Use
-Use this tool only on:
-- Systems you own
-- Systems you are explicitly authorized to test
+Point it only at code and payloads you're allowed to look at.
