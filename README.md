@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" width="220" alt="Deserialization Risk Analyzer">
+  <img src="assets/logo.png" width="400" alt="Deserialization Risk Analyzer">
 </p>
 
 <h1 align="center">Deserialization Risk Analyzer</h1>
